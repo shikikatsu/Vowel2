@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Vowel Sound Sampler</title>
+    <style>
+        /* Google Fontsからゴシック（ブラックレター）風のフォントを読み込み */
+        @import url('https://fonts.googleapis.com/css2?family=MedievalSharp&display=swap');
+
+        :root {
+            --wine-red: #580000;
+            --gold: #c5a059;
+            --dark-border: #2a0000;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: radial-gradient(circle at center, #3d0000 0%, #0a0000 100%);
+            color: var(--gold);
+            font-family: 'MedievalSharp', serif;
+            /* ゴシック風フォント */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            font-weight: normal;
+            letter-spacing: 4px;
+            margin-bottom: 40px;
+            text-shadow: 0 0 10px rgba(197, 160, 89, 0.5);
+            color: var(--gold);
+        }
+
+        /* 3x3 グリッド */
+        .container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 20px;
+            width: 85vw;
+            max-width: 380px;
+            aspect-ratio: 1 / 1;
+        }
+
+        .pad {
+            background: linear-gradient(135deg, #7a0000 0%, #3d0000 100%);
+            border: 2px solid var(--gold);
+            border-radius: 4px;
+            /* 伝統的なサンプラーの形状 */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.1s;
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.7);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .empty {
+            border: none;
+            background: transparent;
+            box-shadow: none;
+            cursor: default;
+        }
+
+        .pad:active {
+            background: var(--gold);
+            color: #2b0000;
+            transform: translateY(2px);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+        }
+
+        .label {
+            font-size: 1.2rem;
+            font-weight: bold;
+            pointer-events: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Vowel Sounds</h1>
+
+    <div class="container">
+        <div class="pad" onclick="play(293.66)"><span class="label">OM</span></div>
+        <div class="pad" onclick="play(440.00)"><span class="label">RA</span></div>
+        <div class="pad" onclick="play(440.00)"><span class="label">MA</span></div>
+
+        <div class="empty"></div>
+        <div class="pad" onclick="play(329.63)"><span class="label">KHEI</span></div>
+        <div class="empty"></div>
+
+        <div class="pad" onclick="play(369.99)"><span class="label">THO</span></div>
+        <div class="pad" onclick="play(523.25)"><span class="label">MEH</span></div>
+        <div class="pad" onclick="play(493.88)"><span class="label">EHM</span></div>
+    </div>
+
+    <script>
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function play(freq) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const now = audioCtx.currentTime;
+            const duration = 3.0; // 余韻を長めに
+            const masterGain = audioCtx.createGain();
+
+            // パイプオルガンの音色構成（基音 + オクターブ + 5度）
+            // 複数の発振器をわずかにデチューン（音をずらす）させて厚みを出します
+            const stops = [
+                { f: 1.0, g: 0.3, type: 'triangle' }, // 基音
+                { f: 2.0, g: 0.15, type: 'triangle' }, // 1オクターブ上
+                { f: 0.5, g: 0.2, type: 'sine' },     // 低い支え（足鍵盤風）
+                { f: 1.5, g: 0.1, type: 'triangle' }, // 5度上の響き
+                { f: 4.0, g: 0.05, type: 'sawtooth' }  // 高域の輝き（混合栓風）
+            ];
+
+            stops.forEach(stop => {
+                const osc = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+
+                osc.type = stop.type;
+                // わずかにピッチを揺らしてパイプの不完全さを再現
+                osc.frequency.setValueAtTime(freq * stop.f + (Math.random() * 2), now);
+
+                g.gain.setValueAtTime(0, now);
+                g.gain.linearRampToValueAtTime(stop.g, now + 0.1); // 立ち上がりを少し柔らかく
+                g.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                osc.connect(g);
+                g.connect(masterGain);
+                osc.start();
+                osc.stop(now + duration);
+            });
+
+            masterGain.connect(audioCtx.destination);
+        }
+    </script>
+</body>
+
+</html>
